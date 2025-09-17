@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Flappy Mini - Skins & Loja</title>
+<style>
+  :root{ --bg:#70c5ce; --ground:#DEB887; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:linear-gradient(#70c5ce 0%, #a9e0e8 60%);}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:18px}
+
+  .game-card{width:100%;max-width:460px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,0.12);background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));padding:12px;position:relative}
+  .canvas-wrap{display:flex;align-items:center;justify-content:center}
+  canvas{width:100%;height:auto;border-radius:10px;background:transparent;display:block}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:8px 6px;color:#fff}
+  .left-stats{display:flex;flex-direction:column}
+  .score{font-weight:800;font-size:20px;text-shadow:0 2px 6px rgba(0,0,0,0.25)}
+  .sub{font-size:12px;opacity:0.9}
+
+  .controls{display:flex;gap:8px;align-items:center}
+  .btn{background:#fff;border:0;padding:8px 10px;border-radius:10px;font-weight:700;cursor:pointer}
+  .icon-btn{background:rgba(255,255,255,0.12);border:0;padding:8px;border-radius:10px;color:#fff}
+
+  /* Adicionando estilos para tela inicial */
+  .start-screen{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:#fff;padding:24px;border-radius:12px;text-align:center;z-index:10}
+  .start-title{font-size:24px;font-weight:800;margin-bottom:12px;color:#FFD166}
+  .start-subtitle{font-size:14px;opacity:0.9;margin-bottom:16px}
+  .version{font-size:11px;opacity:0.7;margin-top:12px;color:#ccc}
+
+  /* loja / skins */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:none;align-items:center;justify-content:center;z-index:30}
+  .panel{width:92%;max-width:420px;background:#fff;border-radius:12px;padding:14px}
+  .panel h3{margin:0 0 8px 0}
+  /* mudando grid para layout vertical empilhado */
+  .skins-grid{display:flex;flex-direction:column;gap:10px}
+  .skin-card{border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#f7f7f7}
+  .skin-preview{width:48px;height:36px;border-radius:8px;border:2px solid rgba(0,0,0,0.06)}
+  .skin-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .small{font-size:12px;color:#333}
+
+  /* Adicionando estilos para botão de pause */
+  .pause-btn{position:absolute;top:8px;right:8px;background:rgba(255,255,255,0.12);border:0;padding:12px;border-radius:10px;color:#fff;cursor:pointer;z-index:5;font-size:16px}
+  
+  /* Adicionando estilos para contagem regressiva */
+  .countdown{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:#fff;padding:40px;border-radius:12px;text-align:center;display:none;z-index:15;font-size:48px;font-weight:800}
+
+  /* Centralizando popups no meio da tela */
+  .msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:#fff;padding:24px;border-radius:12px;text-align:center;display:none;z-index:10}
+  
+  /* Centralizando menu de pause */
+  .pause-menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:#fff;padding:24px;border-radius:12px;text-align:center;display:none;z-index:10}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="game-card">
+      <div class="topbar">
+        <div class="left-stats">
+          <div class="score" id="points">Pontos: 0</div>
+          <div class="sub" id="best">Recorde: 0 • BP: 0</div>
+        </div>
+        <!-- Adicionando de volta o botão da loja no canto superior direito, mas apenas quando não estiver no menu -->
+        <div class="controls">
+          <button class="btn" id="open-shop" style="display:none">Loja de Skins</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="game"></canvas>
+      </div>
+
+      <!-- Adicionando tela inicial -->
+      <div class="start-screen" id="start-screen">
+        <div class="start-title">🐦 Flappy Mini</div>
+        <div class="start-subtitle">Colete moedas e desbloqueie skins!</div>
+        <button class="btn" id="start-btn">Começar Jogo</button>
+        <button class="btn" id="shop-btn-menu" style="margin-top:8px">Loja de Skins</button>
+        <div class="version">Versão 1.0</div>
+      </div>
+
+      <div class="msg" id="msg">
+        <div id="msg-text">Você bateu! 😵<br>Pontos: 0 • BP sessão: 0</div>
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
+          <button class="btn" id="restart">Reiniciar</button>
+          <button class="btn" id="menu">Voltar</button>
+        </div>
+      </div>
+
+      <!-- Adicionando botão de pause -->
+      <button class="pause-btn" id="pause-btn" style="display:none">⏸️</button>
+
+      <!-- Adicionando menu de pause -->
+      <div class="pause-menu" id="pause-menu">
+        <div style="font-size:18px;font-weight:700;margin-bottom:12px">Jogo Pausado</div>
+        <div style="margin-bottom:16px">
+          <button class="icon-btn" id="toggle-sound-pause">Som: Off</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <button class="btn" id="resume-btn">Continuar</button>
+          <button class="btn" id="menu-pause">Menu</button>
+        </div>
+      </div>
+
+      <!-- Adicionando contagem regressiva -->
+      <div class="countdown" id="countdown">3</div>
+    </div>
+  </div>
+
+  <!-- Loja / Overlay -->
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <h3>Loja de Skins</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div class="small">BP: <strong id="shop-coins">0</strong></div>
+        <div><button class="btn" id="close-shop">Fechar</button></div>
+      </div>
+
+      <div class="skins-grid" id="skins-grid">
+        <!-- cards serão gerados pelo JS -->
+      </div>
+    </div>
+  </div>
+
+<script>
+// ------------------ Configurações iniciais ------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+
+function resizeCanvas(){
+  // Mantém proporção boa para celular: largura limitada e altura proporcional
+  const maxWidth = Math.min(420, window.innerWidth - 32);
+  const widthCss = Math.max(280, maxWidth);
+  const heightCss = Math.round(widthCss * 1.45);
+  canvas.style.width = widthCss + 'px';
+  canvas.style.height = heightCss + 'px';
+  canvas.width = Math.round(widthCss * dpr);
+  canvas.height = Math.round(heightCss * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// Elementos UI
+const pointsEl = document.getElementById('points');
+const bestEl = document.getElementById('best');
+const msg = document.getElementById('msg');
+const msgText = document.getElementById('msg-text');
+const restartBtn = document.getElementById('restart');
+const menuBtn = document.getElementById('menu');
+const openShopBtn = document.getElementById('open-shop');
+const overlay = document.getElementById('overlay');
+const closeShopBtn = document.getElementById('close-shop');
+const skinsGrid = document.getElementById('skins-grid');
+const shopCoinsEl = document.getElementById('shop-coins');
+const toggleSoundBtn = document.getElementById('toggle-sound');
+const startScreen = document.getElementById('start-screen');
+const startBtn = document.getElementById('start-btn');
+const pauseBtn = document.getElementById('pause-btn');
+const pauseMenu = document.getElementById('pause-menu');
+const toggleSoundPauseBtn = document.getElementById('toggle-sound-pause');
+const resumeBtn = document.getElementById('resume-btn');
+const menuPauseBtn = document.getElementById('menu-pause');
+const countdownEl = document.getElementById('countdown');
+const shopBtnMenu = document.getElementById('shop-btn-menu');
+
+// ------------------ Dados de Skins e Progresso ------------------
+const SKINS = {
+  amarelo: { name: 'Amarela', color: '#ffdd57', cost: 0, mult: 1.0 },
+  azul:    { name: 'Azul',    color: '#4aa3ff', cost: 30, mult: 1.1 },
+  vermelho:{ name: 'Vermelha',color: '#ff4d4d', cost: 55, mult: 1.25 },
+  verde:   { name: 'Verde',   color: '#2ecc71', cost: 80, mult: 1.5 },
+  preto:   { name: 'Preta',   color: '#222222', cost: 120, mult: 2.0 }
+};
+
+let progresso = {
+  bp: 0, // Mudando de 'moedas' para 'bp' (Bird Points)
+  skins: { amarelo:true, azul:false, vermelho:false, verde:false, preto:false },
+  skinAtual: 'amarelo',
+  best: 0
+};
+
+function salvarProgresso(){
+  localStorage.setItem('flappy_progresso', JSON.stringify(progresso));
+}
+function carregarProgresso(){
+  const s = localStorage.getItem('flappy_progresso');
+  if(s){
+    try{ 
+      const p = JSON.parse(s); 
+      progresso = Object.assign(progresso, p);
+      if(p.moedas && !p.bp) {
+        progresso.bp = p.moedas;
+        delete progresso.moedas;
+      }
+    }
+    catch(e){ console.warn('Erro carregando progresso', e); }
+  }
+}
+carregarProgresso();
+
+// ------------------ Estado do Jogo ------------------
+let bird = { x: 90, y: 120, vy:0, w:28, h:20, gravity:0.45, jump:-6.5 };
+let pipes = [];
+let pipeGap = 120;
+let pipeWidth = 45;
+let speed = 2.2;
+let frame = 0;
+let points = 0;
+let coinsCollected = 0;
+let running = false;
+let gameOver = false;
+let soundOn = false;
+let tubosPassed = 0;
+let gameStarted = false;
+let paused = false;
+let sessionBP = 0;
+
+function getMultiplier() {
+  return SKINS[progresso.skinAtual].mult;
+}
+
+function addBP(baseBP) {
+  const multipliedBP = baseBP * getMultiplier();
+  sessionBP += multipliedBP; // Soma apenas na sessão
+  return multipliedBP;
+}
+
+// Audio
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx) audioCtx = new AudioCtx(); }
+function beep(freq=440, length=0.06){ if(!soundOn) return; ensureAudio(); const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.type='sine'; o.frequency.value=freq; g.gain.value=0.08; o.start(); o.stop(audioCtx.currentTime + length); }
+
+function updateSoundButtons() {
+  const soundText = 'Som: ' + (soundOn ? 'On' : 'Off');
+  if(toggleSoundBtn) toggleSoundBtn.textContent = soundText;
+  if(toggleSoundPauseBtn) toggleSoundPauseBtn.textContent = soundText;
+}
+
+toggleSoundPauseBtn.addEventListener('click', ()=>{ 
+  soundOn = !soundOn; 
+  updateSoundButtons();
+  if(soundOn) ensureAudio(); 
+});
+
+pauseBtn.addEventListener('click', ()=>{
+  if(!paused && running && !gameOver) {
+    paused = true;
+    running = false;
+    pauseMenu.style.display = 'block';
+  }
+});
+
+resumeBtn.addEventListener('click', ()=>{
+  if(paused) {
+    startCountdown();
+  }
+});
+
+menuPauseBtn.addEventListener('click', ()=>{
+  paused = false;
+  running = false;
+  gameOver = false;
+  pauseMenu.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  if(openShopBtn) openShopBtn.style.display = 'none';
+  gameStarted = false;
+  bird.y = canvas.height/dpr * 0.28;
+  bird.vy = 0;
+  pipes = [];
+  frame = 0;
+  points = 0;
+  coinsCollected = 0;
+  tubosPassed = 0;
+  sessionBP = 0;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  startScreen.style.display = 'block';
+});
+
+// ------------------ Funções do jogo ------------------
+function resetGame(){
+  bird.y = canvas.height/dpr * 0.28;
+  bird.vy = 0;
+  pipes = [];
+  frame = 0;
+  points = 0;
+  coinsCollected = 0;
+  tubosPassed = 0;
+  sessionBP = 0;
+  speed = 2.2;
+  gameOver = false;
+  paused = false;
+  running = true;
+  msg.style.display = 'none';
+  pauseMenu.style.display = 'none';
+  pauseBtn.style.display = 'block';
+  if(openShopBtn) openShopBtn.style.display = 'none';
+  atualizarUI();
+}
+
+function spawnPipe(){
+  const canvasHeight = canvas.height/dpr;
+  const groundHeight = 24;
+  const availableHeight = canvasHeight - groundHeight;
+  
+  const minGapFromTop = 80;
+  const minGapFromBottom = 80;
+  const minPipeHeight = 80; // Aumentando altura mínima de cada tubo
+  
+  // Calcula o espaço disponível para posicionar o gap
+  const totalSpaceNeeded = minGapFromTop + pipeGap + minGapFromBottom;
+  
+  if(totalSpaceNeeded > availableHeight) {
+    console.warn('Espaço insuficiente para gerar tubo válido');
+    return;
+  }
+  
+  const minGapTop = minGapFromTop;
+  const maxGapTop = availableHeight - pipeGap - minGapFromBottom;
+  
+  // Verifica se há espaço suficiente
+  if(maxGapTop <= minGapTop) {
+    console.warn('Range inválido para posicionamento do gap');
+    return;
+  }
+  
+  const gapTop = Math.floor(Math.random() * (maxGapTop - minGapTop)) + minGapTop;
+  const topPipeHeight = gapTop;
+  const bottomPipeStart = gapTop + pipeGap;
+  const bottomPipeHeight = availableHeight - bottomPipeStart;
+  
+  if(topPipeHeight < minPipeHeight || bottomPipeHeight < minPipeHeight) {
+    console.warn('Altura de tubo insuficiente, pulando geração');
+    return;
+  }
+  
+  const lastPipe = pipes[pipes.length - 1];
+  if(lastPipe && (canvas.width/dpr + 20 - lastPipe.x) < 200) {
+    return; // Não spawna se o último tubo está muito próximo
+  }
+  
+  const pipe = { x: canvas.width/dpr + 20, top: topPipeHeight, passed:false, coin:null };
+  pipes.push(pipe);
+}
+
+function spawnCoinForPipe(pipe){
+  const cx = pipe.x + pipeWidth/2;
+  const cy = pipe.top + pipeGap/2;
+  pipe.coin = { x: cx, y: cy, r: 12, collected:false };
+}
+
+function rectsCollide(a,b){ return !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h); }
+
+function pointCircleCollide(px, py, c){ 
+  const collisionRadius = c.r + 8; // Área de colisão maior que o visual
+  const dx = px - c.x; 
+  const dy = py - c.y; 
+  return dx*dx + dy*dy <= collisionRadius * collisionRadius; 
+}
+
+function die(){
+  if(gameOver) return;
+  gameOver = true; running = false;
+  pauseBtn.style.display = 'none';
+  if(openShopBtn) openShopBtn.style.display = 'block';
+  beep(120, 0.18);
+  progresso.best = Math.max(progresso.best, points);
+  progresso.bp += sessionBP;
+  salvarProgresso();
+  const sessionBPDisplay = getMultiplier() === 1.0 ? Math.floor(sessionBP) : sessionBP.toFixed(1);
+  msgText.innerHTML = `Você bateu! 😵<br>BPs Coletados: ${sessionBPDisplay}`;
+  msg.style.display = 'block';
+  atualizarUI();
+}
+
+function update(){
+  if(paused) return;
+  
+  frame++;
+  // physics
+  bird.vy += bird.gravity;
+  bird.y += bird.vy;
+  if(bird.vy > 12) bird.vy = 12;
+
+  if(frame % 130 === 0) spawnPipe(); // Aumentando de 110 para 130 frames
+
+  for(let i = pipes.length-1; i>=0; i--){
+    const p = pipes[i];
+    p.x -= speed;
+
+    // collision with bird
+    const topRect = { x: p.x, y: 0, w: pipeWidth, h: p.top };
+    const bottomRect = { x: p.x, y: p.top + pipeGap, w: pipeWidth, h: canvas.height/dpr - (p.top + pipeGap) };
+    const birdRect = { x: bird.x - bird.w/2, y: bird.y - bird.h/2, w: bird.w, h: bird.h };
+    if(rectsCollide(birdRect, topRect) || rectsCollide(birdRect, bottomRect)){
+      die();
+    }
+
+    if(p.coin && !p.coin.collected){ 
+      p.coin.x -= speed;
+    }
+
+    // collect coin
+    if(p.coin && !p.coin.collected){
+      const px = bird.x; const py = bird.y;
+      if(pointCircleCollide(px, py, p.coin)){
+        p.coin.collected = true;
+        const earnedBP = addBP(5);
+        points += Math.floor(earnedBP);
+        coinsCollected += 1;
+        beep(880,0.06);
+        atualizarUI();
+      }
+    }
+
+    if(!p.passed && p.x + pipeWidth < bird.x - bird.w/2){
+      p.passed = true;
+      const earnedBP = addBP(1);
+      points += Math.floor(earnedBP);
+      tubosPassed += 1;
+      if(tubosPassed % 5 === 0){
+        // encontra o próximo tubo que ainda não tem moeda
+        for(let j = 0; j < pipes.length; j++){
+          if(pipes[j].x > bird.x && !pipes[j].coin){
+            spawnCoinForPipe(pipes[j]);
+            break;
+          }
+        }
+      }
+      if(points % 10 === 0) speed += 0.12;
+      atualizarUI();
+    }
+
+    if(p.x + pipeWidth < -40) pipes.splice(i,1);
+  }
+
+  // ground
+  const groundY = canvas.height/dpr - 24;
+  if(bird.y + bird.h/2 > groundY){ die(); }
+  if(bird.y - bird.h/2 < 0){ bird.y = bird.h/2; bird.vy = 0; }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const W = canvas.width/dpr, H = canvas.height/dpr;
+
+  // sky/sol
+  ctx.save(); ctx.beginPath(); ctx.arc(W - 60, 60, 28, 0, Math.PI*2); ctx.fillStyle = '#FFD166'; ctx.fill(); ctx.restore();
+
+  // pipes
+  for(const p of pipes){
+    ctx.fillStyle = '#2e8b57';
+    ctx.fillRect(Math.round(p.x), 0, pipeWidth, Math.round(p.top));
+    ctx.fillRect(Math.round(p.x - 6), Math.round(p.top - 12), pipeWidth + 12, 12);
+    ctx.fillRect(Math.round(p.x), Math.round(p.top + pipeGap), pipeWidth, Math.round(H - (p.top + pipeGap)));
+    ctx.fillRect(Math.round(p.x - 6), Math.round(p.top + pipeGap), pipeWidth + 12, 12);
+
+    // coin if exists
+    if(p.coin && !p.coin.collected){
+      ctx.beginPath(); ctx.arc(p.coin.x, p.coin.y, p.coin.r, 0, Math.PI*2);
+      ctx.fillStyle = '#FFD700'; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.coin.x - 3, p.coin.y - 2, 2, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+      // small ring
+      ctx.beginPath(); ctx.arc(p.coin.x, p.coin.y, p.coin.r+2, 0, Math.PI*2); ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.stroke();
+    }
+  }
+
+  // ground
+  ctx.fillStyle = '#DEB887'; ctx.fillRect(0, H - 24, W, 24);
+
+  // bird
+  ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(Math.min(Math.max(bird.vy / 20, -0.6), 0.8));
+  const skinColor = SKINS[progresso.skinAtual].color || '#ffdd57';
+  ctx.beginPath(); ctx.ellipse(0,0,bird.w/2,bird.h/2,0,0,Math.PI*2); ctx.fillStyle = skinColor; ctx.fill();
+  ctx.beginPath(); ctx.arc(6,-4,3,0,Math.PI*2); ctx.fillStyle='#111'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-4,2); ctx.quadraticCurveTo(-10, -2, -2, -6); ctx.fillStyle='rgba(0,0,0,0.06)'; ctx.fill();
+  ctx.restore();
+
+  // shadow
+  ctx.beginPath(); ctx.ellipse(bird.x, H - 18, bird.w/2 + 6, 6, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fill();
+}
+
+// ------------------ Loop principal ------------------
+function loop(){ 
+  if(!running) return; 
+  update(); 
+  draw(); 
+  requestAnimationFrame(loop); 
+}
+
+// ------------------ Controles ------------------
+function flap(){ 
+  if(gameOver || paused) return; 
+  bird.vy = bird.jump; 
+  beep(620,0.04); 
+}
+
+window.addEventListener('keydown', (e)=>{ 
+  if(e.code === 'Space'){ 
+    e.preventDefault(); 
+    if(!gameStarted) {
+      startGame();
+    } else if(!paused) {
+      flap();
+    }
+  } 
+  if(e.key.toLowerCase() === 'p' && gameStarted && !gameOver){
+    if(!paused) {
+      pauseBtn.click();
+    } else {
+      resumeBtn.click();
+    }
+  }
+  if(e.key.toLowerCase() === 'r'){ resetGame(); loop(); } 
+});
+
+window.addEventListener('pointerdown', (e)=>{ 
+  if(gameStarted && !paused) {
+    flap();
+  }
+});
+
+restartBtn.addEventListener('click', ()=>{ 
+  resetGame(); 
+  running = false; // Não inicia imediatamente
+  startCountdown(); // Inicia contagem regressiva
+});
+
+menuBtn.addEventListener('click', ()=>{ 
+  msg.style.display = 'none'; 
+  pauseMenu.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  if(openShopBtn) openShopBtn.style.display = 'none';
+  gameStarted = false;
+  running = false;
+  gameOver = false;
+  paused = false;
+  bird.y = canvas.height/dpr * 0.28;
+  bird.vy = 0;
+  pipes = [];
+  frame = 0;
+  points = 0;
+  coinsCollected = 0;
+  tubosPassed = 0;
+  sessionBP = 0;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  startScreen.style.display = 'block';
+  running = false;
+});
+
+startBtn.addEventListener('click', ()=>{ startGame(); });
+
+// ------------------ Loja / UI dinâmico ------------------
+if(openShopBtn) {
+  openShopBtn.addEventListener('click', ()=>{ renderShop(); overlay.style.display = 'flex'; });
+}
+
+shopBtnMenu.addEventListener('click', ()=>{ renderShop(); overlay.style.display = 'flex'; });
+
+closeShopBtn.addEventListener('click', ()=>{ 
+  overlay.style.display = 'none'; 
+});
+
+function renderShop(){ 
+  skinsGrid.innerHTML = '';
+  for(const key of Object.keys(SKINS)){
+    const s = SKINS[key];
+    const card = document.createElement('div'); card.className = 'skin-card';
+    const left = document.createElement('div'); left.style.display='flex'; left.style.gap='10px'; left.style.alignItems='center';
+    const preview = document.createElement('div'); preview.className='skin-preview'; preview.style.background = s.color;
+    const info = document.createElement('div'); info.innerHTML = `<div style="font-weight:700">${s.name}</div><div class="small">Custo: ${s.cost} BP • Multiplicador: ${s.mult}x</div>`;
+    left.appendChild(preview); left.appendChild(info);
+    const actions = document.createElement('div'); actions.className='skin-actions';
+
+    const unlocked = progresso.skins[key] || false;
+    if(unlocked){
+      const eqBtn = document.createElement('button'); eqBtn.className='btn'; eqBtn.textContent = (progresso.skinAtual===key)? 'Equipada' : 'Equipar';
+      if(progresso.skinAtual===key){ eqBtn.disabled = true; eqBtn.style.opacity=0.8; }
+      eqBtn.addEventListener('click', ()=>{ progresso.skinAtual = key; salvarProgresso(); renderShop(); overlay.style.display='flex'; atualizarUI(); });
+      actions.appendChild(eqBtn);
+    } else {
+      const buyBtn = document.createElement('button'); buyBtn.className='btn'; 
+      buyBtn.textContent = `Comprar (${s.cost} BP)`;
+      buyBtn.addEventListener('click', ()=>{
+        if(progresso.bp >= s.cost){
+          progresso.bp -= s.cost; 
+          progresso.skins[key] = true; 
+          progresso.skinAtual = key; 
+          salvarProgresso(); 
+          renderShop(); 
+          atualizarUI(); 
+          alert('Skin comprada!');
+        } else { 
+          alert('BP insuficientes!'); 
+        }
+      });
+      actions.appendChild(buyBtn);
+    }
+
+    card.appendChild(left); card.appendChild(actions);
+    skinsGrid.appendChild(card);
+  }
+  shopCoinsEl.textContent = Math.floor(progresso.bp);
+}
+
+function startGame(){
+  if(!gameStarted){
+    gameStarted = true;
+    startScreen.style.display = 'none';
+    msg.style.display = 'none';
+    resetGame();
+    running = false; // Não inicia imediatamente
+    // Pre-spawn a primeira fileira de pipes para não ficar vazio
+    for(let i=0;i<2;i++){ spawnPipe(); }
+    startCountdown(); // Inicia contagem regressiva
+  }
+}
+
+function atualizarUI(){
+  pointsEl.textContent = `Pontos: ${points}`;
+  const bpDisplay = progresso.bp % 1 === 0 ? Math.floor(progresso.bp) : progresso.bp.toFixed(1);
+  bestEl.textContent = `Recorde: ${progresso.best} • BP: ${bpDisplay}`;
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  msg.style.display = 'none';
+  pauseBtn.style.display = 'none';
+  pauseMenu.style.display = 'none';
+  startScreen.style.display = 'block';
+  if(openShopBtn) openShopBtn.style.display = 'none';
+});
+
+// Load shop immediately so it reflects progresso
+renderShop(); 
+atualizarUI();
+updateSoundButtons();
+
+msg.style.display = 'none';
+
+function startCountdown() {
+  pauseMenu.style.display = 'none';
+  countdownEl.style.display = 'block';
+  
+  let count = 3;
+  countdownEl.textContent = count;
+  
+  const countInterval = setInterval(() => {
+    count--;
+    if(count > 0) {
+      countdownEl.textContent = count;
+      beep(440, 0.1);
+    } else {
+      clearInterval(countInterval);
+      countdownEl.style.display = 'none';
+      paused = false;
+      running = true;
+      beep(660, 0.15); // Som diferente para indicar início
+      requestAnimationFrame(loop);
+    }
+  }, 1000);
+}
+</script>
+</body>
+</html>
